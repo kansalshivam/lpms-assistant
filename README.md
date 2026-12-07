@@ -96,25 +96,46 @@ there is **no rebuild and no restart**.
 - Kubernetes: run this again after an edit (it takes about a minute to show):
   `kubectl create configmap lpms-assistant-knowledge --from-file=knowledge/ --dry-run=client -o yaml | kubectl apply -f -`
 
+## What happens when an admin asks a question?
+
+Example: **"How do I give an employee a role?"**
+
+1. The panel sends the question to the backend, with the admin's login token.
+2. The backend takes out personal details (names, phone numbers, emails) and sends the question to Claude.
+3. Claude doesn't know your console, so it asks the backend to look things up:
+   - *Which pages does this admin have?* → LnP's menu: there is a page at `/setup/users`.
+   - *What is that page called on screen?* → LnP's screen words: "Users & Access".
+   - *Is there written help on this?* → `knowledge/faq.md`.
+4. Claude writes: "Go to Setup → Users & Access…". The backend checks the numbers in it and adds the link to the page.
+5. The panel shows the answer.
+
+## Why does it call these LnP APIs?
+
+So that answers come from your real console and setup, not from guesses. If you rename a page or change a fee in LnP, the
+answers follow by themselves. Every call uses the admin's own token, so it sees only what that admin can see, and only reads.
+
+| LnP API | What we take from it | Without it |
+|---|---|---|
+| `POST /ui-access-control/v3/ui/resolve` | the **menu pages and buttons this admin has**. It is the API that gives a user their menu. The name says "UI", but it has nothing to do with colours or design. It is a POST, but it only reads. | it could send an admin to a page they don't have |
+| `GET /localization/v3/messages` | the **words shown on screen**. The menu API gives codes like `LPMS_ADM_NAV_USERS_ACCESS`; this turns them into "Users & Access". | answers would show codes, or wrong button names |
+| `GET /license/certificate-types` | the services: who can apply, documents, categories, when they went live | it couldn't say which services you have |
+| `GET /workflow/v3/process/definition` | the steps of a service and which job acts at each | it couldn't explain the process |
+| `GET /schema` | the form's questions and the inspection checklist | it couldn't explain the form |
+| `GET /calculator/calculation/v3`, `GET /billing/v3/business-services` | the fees and how they are collected | it couldn't answer fee questions |
+| `GET /credential`, `GET /pdf-v3` | the digital credential's fields, and whether a certificate design exists | it couldn't explain the certificate |
+| `GET /employee/v3/employees` | **how many** staff hold each job. Names are never kept or sent to Claude. | it couldn't say "no one is an inspector yet" |
+
+The first two are used for "where is" and "how do I" questions. The rest are called only when the question is about a service.
+
 ## Why is there a database?
 
-To keep the chats, so the assistant remembers what was said earlier and can send the chat along to the team. It also keeps
-the messages sent to the team and the number of Claude tokens used per day. Chats are deleted after 180 days.
-
-## What does it read from LnP, and why?
-
-Always with the logged-in admin's own token, so it sees only what that admin can see.
-
-| LnP call | Why |
+| Table | Why |
 |---|---|
-| `/ui-access-control/v3/ui/resolve` | to know which **menu pages and buttons** this admin has (not colours or design) |
-| `/localization/v3/messages` | to know the **exact words on the screen**, so it says "Users & Access" and not a code |
-| `/license/certificate-types` | the services, who can apply, documents, categories, when they went live |
-| `/workflow/v3/process/definition` | the steps of a service and who acts at each |
-| `/schema` | the form's questions and the inspection checklist |
-| `/calculator/calculation/v3`, `/billing/v3/business-services` | the fees and how they are collected |
-| `/credential`, `/pdf-v3` | the digital credential's fields, and whether a certificate design exists |
-| `/employee/v3/employees` | **how many** staff hold each job; names are never used |
+| `chat`, `chat_message`, `chat_number` | so "and how do I remove them?" makes sense after the first question, and the chat can go along to the team |
+| `team_message` | so a message to the team isn't lost if the email fails |
+| `token_use` | for the daily limit on Claude use |
+
+Chats are deleted after 180 days.
 
 ## What is in the backend?
 

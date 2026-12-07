@@ -43,7 +43,10 @@ public class LnpClient {
         return send(admin, path, http.get().uri(uri -> build(uri, path, pathValues, query)));
     }
 
-    /** The one POST: LnP's menu look-up takes its question as a body. It changes nothing. */
+    /**
+     * The menu pages and buttons this admin has, so an answer never points to a page they can't open. It is a POST because
+     * LnP takes the question as a body; it only reads.
+     */
     public JsonNode readMenu(Admin admin) {
         String path = "/ui-access-control/v3/ui/resolve";
         return send(admin, path, http.post().uri(path).contentType(MediaType.APPLICATION_JSON)
