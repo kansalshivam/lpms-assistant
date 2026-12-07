@@ -21,7 +21,7 @@ Admin console  →  Panel (JavaScript)  →  Backend (Java)  →  Claude, LnP, P
 
 ## Set it up in 4 steps
 
-**You need:** Docker, a Postgres database, a Claude API key. (Java 21, only if you run it without Docker.)
+**You need:** Docker, a Postgres database, a Claude API key. (Java 25, only if you run it without Docker.)
 
 **1. Make an empty Postgres database**, for example `lpms_assistant`. The tables are created at the first start.
 
@@ -58,6 +58,7 @@ It works when `http://localhost:8080/lpms-assistant/actuator/health` says `UP`. 
 <script>
   const assistant = document.getElementById('assistant');
   assistant.getToken = async () => accessToken;  // the admin's Keycloak access token
+  assistant.setAttribute('console-base', '/license/admin/' + accountId);  // the console's address, for the "Open page" links
 
   // Help → "Ask the assistant":   assistant.open()
   // Help → "Reach out to us":     assistant.messageTeam()
