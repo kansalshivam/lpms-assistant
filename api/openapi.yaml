@@ -1,0 +1,121 @@
+openapi: 3.0.3
+info:
+  title: LnP assistant
+  version: 1.0.0
+  description: |
+    Three APIs, used by the panel (`frontend/lpms-assistant.js`). You don't need to call them yourself.
+
+    Send the admin's Keycloak access token, the same one the console uses.
+servers:
+  - url: /lpms-assistant
+security:
+  - keycloak: []
+paths:
+  /chats:
+    post:
+      summary: 1. Start a chat
+      responses:
+        '201':
+          description: Started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/NoLogin' }
+        '403': { $ref: '#/components/responses/NotAdmin' }
+        '429': { $ref: '#/components/responses/Error' }
+  /chats/{id}/messages:
+    post:
+      summary: 2. Ask a question
+      description: |
+        The answer comes word by word (server-sent events):
+
+        | event | data | meaning |
+        |---|---|---|
+        | `text` | `{"text": "Go to "}` | the next words; add them to what you have |
+        | `done` | an `Answer` (below) | the finished answer; show this one |
+        | `error` | `{"error": "..."}` | it failed |
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 4000, example: "How do I give an employee a role?" }
+      responses:
+        '200':
+          description: The answer, word by word
+          content:
+            text/event-stream:
+              schema: { $ref: '#/components/schemas/Answer' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/NoLogin' }
+        '403': { $ref: '#/components/responses/NotAdmin' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /reach-out:
+    post:
+      summary: 3. Send a message to the team by email
+      description: At most 5 an hour per admin. Answers 404 until the mail settings are filled in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 1000, example: The Go Live button stays grey }
+                chat: { type: string, format: uuid, nullable: true, description: The chat to include in the email }
+      responses:
+        '200':
+          description: Sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  replyTo: { type: string, nullable: true, description: "The admin's email from their login" }
+                  chatIncluded: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/NoLogin' }
+        '403': { $ref: '#/components/responses/NotAdmin' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    keycloak: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    NoLogin: { description: No valid login }
+    NotAdmin: { description: "The login isn't an admin's" }
+    Error:
+      description: Couldn't do it; the words can be shown to the admin
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    Answer:
+      type: object
+      properties:
+        text: { type: string }
+        links:
+          type: array
+          description: '"Open ..." links to console pages'
+          items:
+            type: object
+            properties:
+              name: { type: string, example: "Users & Access" }
+              page: { type: string, example: /users-access }
+        offerTeam: { type: boolean, description: 'Show "Send to the team"' }
+        personalDetailsRemoved: { type: boolean, description: Personal details were taken out of the question }

@@ -1,0 +1,74 @@
+# 1. Replace every CHANGE_ME.
+# 2. kubectl create configmap lpms-assistant-knowledge --from-file=knowledge/
+# 3. kubectl apply -f deploy/kubernetes.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: lpms-assistant
+stringData:
+  CLAUDE_API_KEY: CHANGE_ME
+  DB_USER: CHANGE_ME
+  DB_PASSWORD: CHANGE_ME
+  MAIL_USER: ""
+  MAIL_PASSWORD: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lpms-assistant
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: lpms-assistant }
+  template:
+    metadata:
+      labels: { app: lpms-assistant }
+    spec:
+      containers:
+        - name: lpms-assistant
+          image: CHANGE_ME/lpms-assistant:1.0.0
+          ports: [{ containerPort: 8080 }]
+          envFrom: [{ secretRef: { name: lpms-assistant } }]
+          env:
+            - { name: LNP_URL, value: "https://CHANGE_ME" }
+            - { name: KEYCLOAK_URL, value: "https://CHANGE_ME/keycloak" }
+            - { name: DB_URL, value: "jdbc:postgresql://CHANGE_ME:5432/lpms_assistant" }
+            # "Reach out to us" mail. Leave empty to keep it off.
+            - { name: MAIL_TO, value: "" }
+            - { name: MAIL_FROM, value: "" }
+            - { name: MAIL_HOST, value: "" }
+          volumeMounts: [{ name: knowledge, mountPath: /app/knowledge }]
+          readinessProbe: { httpGet: { path: /lpms-assistant/actuator/health/readiness, port: 8080 } }
+          livenessProbe: { httpGet: { path: /lpms-assistant/actuator/health/liveness, port: 8080 }, initialDelaySeconds: 60 }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 768Mi }
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, allowPrivilegeEscalation: false }
+      volumes:
+        - name: knowledge
+          configMap: { name: lpms-assistant-knowledge }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lpms-assistant
+spec:
+  selector: { app: lpms-assistant }
+  ports: [{ port: 8080 }]
+---
+# Same host as the admin console.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lpms-assistant
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: CHANGE_ME
+      http:
+        paths:
+          - path: /lpms-assistant
+            pathType: Prefix
+            backend: { service: { name: lpms-assistant, port: { number: 8080 } } }

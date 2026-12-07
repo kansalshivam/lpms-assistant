@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assistant preview</title>
+<style>
+  body { margin: 0; font-family: Roboto, system-ui, sans-serif; color: #363636; padding-right: var(--lpms-assistant-width, 0); }
+  main { padding: 40px; max-width: 560px; line-height: 1.6; }
+  button { font: inherit; padding: 10px 16px; margin: 0 8px 8px 0; border: 1px solid #0F766E; border-radius: 4px; background: #fff; color: #0F766E; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Assistant preview</h1>
+  <p>Open this file in a browser to see the panel. No backend is needed: the answers here are made up.</p>
+  <h2>Help centre</h2>
+  <button id="ask">Ask the assistant</button>
+  <button id="reach">Reach out to us</button>
+  <p>Try: <b>How do I give an employee a role?</b><br>Then: <b>Can I import old licences?</b> to see "Send to the team".</p>
+</main>
+
+<lpms-assistant id="assistant"></lpms-assistant>
+
+<script>
+  // Made-up backend, for this preview only.
+  const json = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+  window.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    if (url.endsWith('/chats')) return json({ id: 'preview' });
+    if (url.endsWith('/reach-out')) return json({ replyTo: 'admin@example.org', chatIncluded: !!body.chat });
+    const answer = /role|employee|user/i.test(body.text)
+      ? { text: 'Go to Setup → Users & Access.\n\n1. Choose "Add employee", or open the employee.\n2. Pick the role.\n3. Choose "Save".',
+          links: [{ name: 'Users & Access', page: '/users-access' }], offerTeam: false, personalDetailsRemoved: false }
+      : { text: 'I couldn’t find a clear answer to that in the documentation. Want me to send it to the team?',
+          links: [], offerTeam: true, personalDetailsRemoved: false };
+    const words = answer.text.split(/(?<= )/);
+    const stream = new ReadableStream({
+      async start(out) {
+        const send = (event, data) => out.enqueue(new TextEncoder().encode(`event:${event}\ndata:${JSON.stringify(data)}\n\n`));
+        for (const text of words) {
+          send('text', { text });
+          await new Promise((r) => setTimeout(r, 40));
+        }
+        send('done', answer);
+        out.close();
+      },
+    });
+    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
+  };
+</script>
+<script src="lpms-assistant.js"></script>
+<script>
+  const assistant = document.getElementById('assistant');
+  assistant.getToken = async () => 'x.' + btoa(JSON.stringify({ email: 'admin@example.org' })) + '.x';
+  assistant.addEventListener('lpms-assistant-open', (e) => { e.preventDefault(); alert('The console would open ' + e.detail.page); });
+  document.getElementById('ask').onclick = () => assistant.open();
+  document.getElementById('reach').onclick = () => assistant.messageTeam();
+</script>
+</body>
+</html>
