@@ -130,13 +130,15 @@ The first two are used for "where is" and "how do I" questions. The rest are cal
 
 ## Why is there a database?
 
-| Table | Why |
-|---|---|
-| `chat`, `chat_message`, `chat_number` | so "and how do I remove them?" makes sense after the first question, and the chat can go along to the team |
-| `team_message` | so a message to the team isn't lost if the email fails |
-| `token_use` | for the daily limit on Claude use |
+| Table | What is stored | Why |
+|---|---|---|
+| `chat` | a random chat ID, the account, the admin's login ID, dates | so a chat opens only for the admin who started it |
+| `chat_message` | questions, answers and what was looked up, after personal details are taken out | so "and how do I remove them?" makes sense after the first question |
+| `chat_number` | application numbers an admin types, and the stand-in Claude sees instead (`ref-1`, `ref-2`) | so Claude never sees the real number |
+| `team_message` | the "Reach out to us" message as typed, the admin's login ID and email, and the chat if there was one | so it isn't lost if the email fails, and the team can reply |
+| `token_use` | Claude tokens used per account; no person, no text | for the daily limit on Claude use |
 
-Chats are deleted after 180 days.
+Passwords and login tokens are never stored. Chats and team messages are deleted after 180 days (`KEEP_CHATS_DAYS`).
 
 ## What is in the backend?
 
