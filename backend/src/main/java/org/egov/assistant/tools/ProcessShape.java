@@ -37,20 +37,6 @@ public final class ProcessShape {
         return state != null ? state.path("code").asString("") : action.path("nextState").asString("");
     }
 
-    /** A step as LnP's other screens show it: PENDING_DOCUMENT_VERIFICATION is "Pending Document Verification". */
-    public static String stepOnScreen(String stateCode) {
-        if (stateCode == null || stateCode.isBlank()) {
-            return stateCode;
-        }
-        StringBuilder out = new StringBuilder();
-        for (String word : stateCode.toLowerCase(Locale.ROOT).split("_+")) {
-            if (!word.isEmpty()) {
-                out.append(out.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-            }
-        }
-        return out.toString();
-    }
-
     /** A role as a job: TRADE_LICENCE_RL_field_inspector is "Field inspector", CITIZEN is "Applicant". */
     public static String roleWords(String role) {
         if ("CITIZEN".equalsIgnoreCase(role)) {

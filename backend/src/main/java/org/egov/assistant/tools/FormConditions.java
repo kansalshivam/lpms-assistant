@@ -85,7 +85,7 @@ final class FormConditions {
         return parts.isEmpty() ? null : String.join(" and ", parts);
     }
 
-    /** {@code const}, {@code enum}, and the same under {@code not} (live: applicationType not FRESH), in words. */
+    /** {@code const}, {@code enum}, and the same under {@code not} (for example applicationType not FRESH), in words. */
     private static String test(JsonNode c) {
         if (c.has("not")) {
             String inner = test(c.path("not"));

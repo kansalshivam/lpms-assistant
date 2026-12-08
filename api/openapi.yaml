@@ -4,8 +4,10 @@ info:
   version: 1.0.0
   description: |
     Three APIs, used by the panel (`frontend/lpms-assistant.js`). You don't need to call them yourself.
+    The rest are the panel's file and the health checks.
 
-    Send the admin's Keycloak access token, the same one the console uses.
+    Send the admin's Keycloak access token, the same one the console uses. It needs one of the realm roles
+    `ADMIN`, `SUPERUSER`, `LPMS_SYSTEM_ADMIN`.
 servers:
   - url: /lpms-assistant
 security:
@@ -25,8 +27,8 @@ paths:
                   id: { type: string, format: uuid }
         '401': { $ref: '#/components/responses/NoLogin' }
         '403': { $ref: '#/components/responses/NotAdmin' }
-        '429': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/Error' }
+        '429': { description: "Too many chats started in a minute (QUESTIONS_PER_MINUTE)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { $ref: '#/components/responses/DatabaseAway' }
   /chats/{id}/messages:
     post:
       summary: 2. Ask a question
@@ -38,6 +40,8 @@ paths:
         | `text` | `{"text": "Go to "}` | the next words; add them to what you have |
         | `done` | an `Answer` (below) | the finished answer; show this one |
         | `error` | `{"error": "..."}` | it failed |
+
+        A rude message and a used-up daily limit (`DAILY_TOKEN_LIMIT`) are not errors: they come as `done`, with the reason in `text`.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -55,13 +59,13 @@ paths:
           content:
             text/event-stream:
               schema: { $ref: '#/components/schemas/Answer' }
-        '400': { $ref: '#/components/responses/Error' }
+        '400': { description: "The message is empty or over 4,000 characters", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/NoLogin' }
         '403': { $ref: '#/components/responses/NotAdmin' }
-        '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/Error' }
+        '404': { description: "No such chat, or it isn't this admin's. Start a new one.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "The last question in this chat is still being answered", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "Too many questions in a minute (QUESTIONS_PER_MINUTE)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { $ref: '#/components/responses/DatabaseAway' }
   /reach-out:
     post:
       summary: 3. Send a message to the team by email
@@ -86,28 +90,56 @@ paths:
                 properties:
                   replyTo: { type: string, nullable: true, description: "The admin's email from their login" }
                   chatIncluded: { type: boolean }
-        '400': { $ref: '#/components/responses/Error' }
+        '400': { description: "The message is empty or over 1,000 characters", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/NoLogin' }
         '403': { $ref: '#/components/responses/NotAdmin' }
-        '404': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-        '502': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/Error' }
+        '404': { description: "The mail settings aren't filled in", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "More than 5 messages in an hour", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '502': { description: "Saved, but the email couldn't be sent", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { $ref: '#/components/responses/DatabaseAway' }
+  /lpms-assistant.js:
+    get:
+      summary: The panel's JavaScript file (no login)
+      security: []
+      responses:
+        '200': { description: The file, content: { text/javascript: { schema: { type: string } } } }
+  /actuator/health:
+    get:
+      summary: Is everything up, the database too? (no login)
+      security: []
+      responses:
+        '200': { description: "Yes", content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+        '503': { description: "No", content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+  /actuator/health/liveness:
+    get:
+      summary: Is the service alive? For Kubernetes (no login)
+      security: []
+      responses:
+        '200': { description: "Yes", content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+        '503': { description: "No", content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+  /actuator/health/readiness:
+    get:
+      summary: Is the service ready? For Kubernetes (no login)
+      security: []
+      responses:
+        '200': { description: "Yes", content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+        '503': { description: "No", content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
 components:
   securitySchemes:
     keycloak: { type: http, scheme: bearer, bearerFormat: JWT }
   responses:
     NoLogin: { description: No valid login }
     NotAdmin: { description: "The login isn't an admin's" }
-    Error:
-      description: Couldn't do it; the words can be shown to the admin
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              error: { type: string }
+    DatabaseAway: { description: "The database can't be reached", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, description: Words the panel can show }
+    Health:
+      type: object
+      properties:
+        status: { type: string, example: UP }
     Answer:
       type: object
       properties:

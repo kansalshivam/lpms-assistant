@@ -33,10 +33,13 @@ spec:
             - { name: LNP_URL, value: "https://CHANGE_ME" }
             - { name: KEYCLOAK_URL, value: "https://CHANGE_ME/keycloak" }
             - { name: DB_URL, value: "jdbc:postgresql://CHANGE_ME:5432/lpms_assistant" }
+            # Most Claude tokens per account per day. 0 = no limit: set one before you open it to sign-ups.
+            - { name: DAILY_TOKEN_LIMIT, value: "0" }
             # "Reach out to us" mail. Leave empty to keep it off.
             - { name: MAIL_TO, value: "" }
             - { name: MAIL_FROM, value: "" }
             - { name: MAIL_HOST, value: "" }
+            - { name: MAIL_PORT, value: "587" }
           volumeMounts: [{ name: knowledge, mountPath: /app/knowledge }]
           readinessProbe: { httpGet: { path: /lpms-assistant/actuator/health/readiness, port: 8080 } }
           livenessProbe: { httpGet: { path: /lpms-assistant/actuator/health/liveness, port: 8080 }, initialDelaySeconds: 60 }

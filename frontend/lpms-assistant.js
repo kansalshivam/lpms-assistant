@@ -15,6 +15,7 @@
  *   <lpms-assistant api="/lpms-assistant">      where the backend is
  *   <lpms-assistant console-base="/console">    put before a page when an "Open ..." link is clicked
  *   event "lpms-assistant-open" {page, name}    call preventDefault() and use your own router instead
+ *   event "lpms-assistant-toggle" {open}        the panel was opened or closed
  *   CSS --lpms-assistant-top (on the page)      height of your header, so the panel starts below it
  *   CSS --lpms-assistant-width (set by the panel on <html>)   use as padding-right, so the page makes room
  */
@@ -154,8 +155,6 @@
     }
 
     close() { this.show(false); }
-
-    toggle() { this.isOpen ? this.close() : this.open(); }
 
     show(open) {
       if (open === this.isOpen) return;

@@ -89,7 +89,7 @@ public class ServiceReader {
 
     /**
      * The certificate template, as the console reads it for the whole service: the template's own entity needn't match the service's
-     * type (live: not on Fire NOC). "None set up" is an empty answer; "couldn't read" is null.
+     * type (on Fire NOC it doesn't). "None set up" is an empty answer; "couldn't read" is null.
      */
     private JsonNode design(Admin admin, Map<String, String> at) {
         try {
@@ -136,7 +136,7 @@ public class ServiceReader {
                     }
                 }
                 int seen = offset + page.path("employees").size();
-                // Live answers say hasMore. Without it, the total decides; with neither, a full page might not be all of them.
+                // LnP normally says hasMore. Without it, the total decides; with neither, a full page might not be all of them.
                 boolean more = page.has("hasMore") ? page.path("hasMore").asBoolean() : page.has("totalCount")
                     ? seen < page.path("totalCount").asInt() : page.path("employees").size() == STAFF_PAGE;
                 if (!more) {
@@ -232,7 +232,7 @@ public class ServiceReader {
             }
             ObjectNode node = out.addObject();
             node.put("path", path);
-            // Live: the name is in metadata.name.
+            // LnP keeps the name in metadata.name.
             node.put("name", n.path("metadata").path("name").asString(n.path("name").asString("")));
         }
         return out;
@@ -247,7 +247,7 @@ public class ServiceReader {
         return pathOf(byCode.get(parent), byCode, depth + 1) + "." + code;
     }
 
-    /** The registry's config answer (as {@code ServiceForm} reads it): the first config of the list. */
+    /** The registry's config answer: the first config of the list. */
     private static JsonNode configOf(JsonNode body) {
         if (body == null) {
             return null;
@@ -267,7 +267,7 @@ public class ServiceReader {
         if (config == null) {
             return null;
         }
-        // As ServiceForm reads it live: uiConfigs[0].config, with the layout under uiConfig when wrapped.
+        // The layout is in uiConfigs[0].config, sometimes one level deeper under uiConfig.
         JsonNode ui = config.path("uiConfigs").path(0).path("config");
         ui = ui.has("uiConfig") ? ui.path("uiConfig") : ui;
         return ui.isObject() ? ui : null;

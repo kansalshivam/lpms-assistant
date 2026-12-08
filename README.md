@@ -45,8 +45,8 @@ DB_PASSWORD=your-password
 
 `KEYCLOAK_URL` is the part of your Keycloak address before `/realms/`.
 
-It works when `http://localhost:8080/lpms-assistant/actuator/health` says `UP`. For Kubernetes, use
-[deploy/kubernetes.yaml](deploy/kubernetes.yaml).
+It works when `http://localhost:8080/lpms-assistant/actuator/health` says `UP`. For Kubernetes, push the image to
+your registry and follow the 3 lines at the top of [deploy/kubernetes.yaml](deploy/kubernetes.yaml).
 
 **3. Send `/lpms-assistant` on the console's host to the backend** (the Ingress in `deploy/kubernetes.yaml` does this).
 
@@ -68,12 +68,25 @@ It works when `http://localhost:8080/lpms-assistant/actuator/health` says `UP`. 
 **Before you open it to sign-ups, limit the Claude cost.** There is no limit by default. Set `DAILY_TOKEN_LIMIT` (it is per
 account), and a monthly spend limit on the key in the Claude Console (it covers all accounts together).
 
+## Login (Keycloak)
+
+There is nothing to create in Keycloak: no new client, no new user, no second login. The panel sends the token the admin
+already has from the console. The backend checks that:
+
+- the token was signed by a realm of the Keycloak at `KEYCLOAK_URL` (any realm except `master`) and hasn't expired;
+- it has one of the realm roles `ADMIN`, `SUPERUSER`, `LPMS_SYSTEM_ADMIN` (in the token: `realm_access.roles`).
+
+The realm's name is the account, so a new account works as soon as its realm exists. An `ADMIN` who also has a role like
+`FOOD_LICENCE_RL_service_designer` can ask about the setup of only the services they design.
+
 ## If something doesn't work
 
 | You see | Check |
 |---|---|
 | "The assistant isn't available for this login" (401) | `KEYCLOAK_URL` must be the public address, the same as in the login token (its `iss`, before `/realms/`). The backend must be able to reach it. |
 | The same words (403) | the login needs one of the roles `ADMIN`, `SUPERUSER`, `LPMS_SYSTEM_ADMIN` |
+| "Messaging the team isn't set up here" (404) | `MAIL_TO`, `MAIL_FROM` and `MAIL_HOST` must all be set |
+| It doesn't start | the log names the missing setting, or says the database can't be reached |
 | "Couldn't answer just now" | the Claude key and its credit, and that the backend can reach `api.anthropic.com`. The backend's log has the reason. |
 
 ## The 3 APIs
@@ -85,6 +98,8 @@ The panel calls these for you.
 | `POST /lpms-assistant/chats` | starts a chat |
 | `POST /lpms-assistant/chats/{id}/messages` | asks a question; the answer comes word by word |
 | `POST /lpms-assistant/reach-out` | emails a message to the team |
+
+Every field and error is in [api/openapi.yaml](api/openapi.yaml).
 
 ## Turn on "Reach out to us" emails
 
@@ -113,7 +128,9 @@ there is **no rebuild and no restart**.
 Example: **"How do I give an employee a role?"**
 
 1. The panel sends the question to the backend, with the admin's login token.
-2. The backend takes out personal details (names, phone numbers, emails) and sends the question to Claude.
+2. The backend takes out the personal details it recognises (phone numbers, emails, ID numbers, the admin's own name, names
+   written like "applicant Asha Verma") and sends the question to Claude. A name with nothing around it to mark it as a name
+   can get through.
 3. Claude doesn't know your console, so it asks the backend to look things up:
    - *Which pages does this admin have?* → LnP's menu: there is a page at `/setup/users`.
    - *What is that page called on screen?* → LnP's screen words: "Users & Access".
@@ -130,14 +147,14 @@ answers follow by themselves. Every call uses the admin's own token, so it sees 
 |---|---|---|
 | `POST /ui-access-control/v3/ui/resolve` | the **menu pages and buttons this admin has**. It is the API that gives a user their menu. The name says "UI", but it has nothing to do with colours or design. It is a POST, but it only reads. | it could send an admin to a page they don't have |
 | `GET /localization/v3/messages` | the **words shown on screen**. The menu API gives codes like `LPMS_ADM_NAV_USERS_ACCESS`; this turns them into "Users & Access". | answers would show codes, or wrong button names |
-| `GET /license/certificate-types` | the services: who can apply, documents, categories, when they went live | it couldn't say which services you have |
-| `GET /workflow/v3/process/definition` | the steps of a service and which job acts at each | it couldn't explain the process |
-| `GET /schema` | the form's questions and the inspection checklist | it couldn't explain the form |
-| `GET /calculator/calculation/v3`, `GET /billing/v3/business-services` | the fees and how they are collected | it couldn't answer fee questions |
-| `GET /credential`, `GET /pdf-v3` | the digital credential's fields, and whether a certificate design exists | it couldn't explain the certificate |
+| `GET /license/certificate-types`, and for one service `/{code}`, `/{code}/categories`, `/{code}/deployment-history` | the services: who can apply, documents, categories, when they went live | it couldn't say which services you have |
+| `GET /workflow/v3/process/definition/{code}` | the steps of a service and which job acts at each | it couldn't explain the process |
+| `GET /schema/{code}/FORM/config`, `GET /schema/{code}/schema` | the form's questions and the inspection checklist | it couldn't explain the form |
+| `GET /calculator/calculation/v3/{code}/rules`, `GET /billing/v3/business-services/{code}` | the fees and how they are collected | it couldn't answer fee questions |
+| `GET /credential/{code}`, `GET /pdf-v3/{code}/template` | the digital credential's fields, and whether a certificate design exists | it couldn't explain the certificate |
 | `GET /employee/v3/employees` | **how many** staff hold each job. Names are never kept or sent to Claude. | it couldn't say "no one is an inspector yet" |
 
-The first two are used for "where is" and "how do I" questions. The rest are called only when the question is about a service.
+`{code}` is the service, for example `FOOD_LICENCE`. The first two are used for "where is" and "how do I" questions. The rest are called only when the question is about a service.
 
 ## Why is there a database?
 
@@ -163,6 +180,16 @@ Passwords and login tokens are never stored. Chats and team messages are deleted
 | `safety` | keeps personal details away from Claude, and stops rude messages |
 | `mail` | emails the team |
 
+## Change the code
+
+You need Java 25. Maven comes with the repo.
+
+```
+cd backend
+./mvnw test              # the tests; no database or key needed
+./mvnw spring-boot:run   # runs it without Docker; set the values from .env as environment variables first
+```
+
 ## Other settings (optional)
 
 | Setting | Default | What it does |
@@ -170,6 +197,7 @@ Passwords and login tokens are never stored. Chats and team messages are deleted
 | `CLAUDE_MODEL` | `claude-haiku-5-5` | which Claude model answers |
 | `CONSOLE_LOCALE` | `en_IN` | the language of the console's screen words |
 | `DAILY_TOKEN_LIMIT` | `0` (no limit) | most Claude tokens per account per day |
-| `QUESTIONS_PER_MINUTE` | `10` | per admin |
-| `KEEP_CHATS_DAYS` | `180` | chats older than this are deleted |
+| `QUESTIONS_PER_MINUTE` | `10` | per admin, counted in each pod |
+| `KEEP_CHATS_DAYS` | `180` | chats and team messages older than this are deleted; `0` keeps them all |
 | `MAIL_STARTTLS` | `true` | encrypted mail |
+| `KNOWLEDGE_FOLDER` | `../knowledge` (the Docker image sets `/app/knowledge`) | where the `knowledge` files are |

@@ -54,7 +54,7 @@ public final class NumberStandIns {
             byRef.getOrDefault("ref-" + m.group(1), m.group())));
     }
 
-    /** A tool call's input with stand-ins turned back into real numbers, so the tool reads the right application. */
+    /** A tool call's input with stand-ins turned back into real numbers, so the tool gets what the admin typed. */
     public Map<String, Object> show(Map<String, Object> input) {
         if (input == null || byRef.isEmpty()) {
             return input;
