@@ -26,6 +26,7 @@ paths:
         '401': { $ref: '#/components/responses/NoLogin' }
         '403': { $ref: '#/components/responses/NotAdmin' }
         '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /chats/{id}/messages:
     post:
       summary: 2. Ask a question
@@ -60,6 +61,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /reach-out:
     post:
       summary: 3. Send a message to the team by email
@@ -90,6 +92,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '502': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     keycloak: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -116,6 +119,6 @@ components:
             type: object
             properties:
               name: { type: string, example: "Users & Access" }
-              page: { type: string, example: /users-access }
+              page: { type: string, example: /setup/users }
         offerTeam: { type: boolean, description: 'Show "Send to the team"' }
         personalDetailsRemoved: { type: boolean, description: Personal details were taken out of the question }

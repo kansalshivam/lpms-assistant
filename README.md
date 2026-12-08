@@ -65,6 +65,17 @@ It works when `http://localhost:8080/lpms-assistant/actuator/health` says `UP`. 
 </script>
 ```
 
+**Before you open it to sign-ups, limit the Claude cost.** There is no limit by default. Set `DAILY_TOKEN_LIMIT` (it is per
+account), and a monthly spend limit on the key in the Claude Console (it covers all accounts together).
+
+## If something doesn't work
+
+| You see | Check |
+|---|---|
+| "The assistant isn't available for this login" (401) | `KEYCLOAK_URL` must be the public address, the same as in the login token (its `iss`, before `/realms/`). The backend must be able to reach it. |
+| The same words (403) | the login needs one of the roles `ADMIN`, `SUPERUSER`, `LPMS_SYSTEM_ADMIN` |
+| "Couldn't answer just now" | the Claude key and its credit, and that the backend can reach `api.anthropic.com`. The backend's log has the reason. |
+
 ## The 3 APIs
 
 The panel calls these for you.
@@ -135,7 +146,7 @@ The first two are used for "where is" and "how do I" questions. The rest are cal
 | `chat` | a random chat ID, the account, the admin's login ID, dates | so a chat opens only for the admin who started it |
 | `chat_message` | questions, answers and what was looked up, after personal details are taken out | so "and how do I remove them?" makes sense after the first question |
 | `chat_number` | application numbers an admin types, and the stand-in Claude sees instead (`ref-1`, `ref-2`) | so Claude never sees the real number |
-| `team_message` | the "Reach out to us" message as typed, the admin's login ID and email, and the chat if there was one | so it isn't lost if the email fails, and the team can reply |
+| `team_message` | the "Reach out to us" message as typed, the admin's login ID and email, and the chat if there was one | so it isn't lost if the email fails (`mailed_at` stays empty; it isn't sent again by itself), and the team can reply |
 | `token_use` | Claude tokens used per account; no person, no text | for the daily limit on Claude use |
 
 Passwords and login tokens are never stored. Chats and team messages are deleted after 180 days (`KEEP_CHATS_DAYS`).
